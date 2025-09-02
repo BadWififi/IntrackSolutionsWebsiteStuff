@@ -330,7 +330,7 @@ def main():
     # Configuration
     MODELS_DIR = "GlbModels"  # Change this to your models directory
     SERVER_URL = "http://localhost:9000"  # Change this to your server URL
-    OUTPUT_FILE = "model_gallery.html"
+    OUTPUT_FILE = "index.html"
     
     # Create generator
     generator = ModelGalleryGenerator(MODELS_DIR, SERVER_URL)

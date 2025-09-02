@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Model Gallery</title>
+    <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.158.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.158.0/examples/jsm/"}}</script>
+    <style>
+        body{font-family:'Segoe UI',sans-serif;margin:0;padding:20px;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh}
+        .container{max-width:1200px;margin:0 auto}
+        h1{text-align:center;color:white;margin-bottom:30px;text-shadow:2px 2px 4px rgba(0,0,0,.3)}
+        .models-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:20px;margin-bottom:20px}
+        .model-card{background:white;border-radius:15px;box-shadow:0 8px 25px rgba(0,0,0,.15);overflow:hidden;transition:all .3s ease}
+        .model-card:hover{transform:translateY(-5px);box-shadow:0 15px 35px rgba(0,0,0,.2)}
+        .model-viewer{width:100%;height:300px;background:#f0f0f0;position:relative;overflow:hidden;cursor:pointer}
+        .model-info{padding:20px}
+        .model-name{font-size:1.2em;font-weight:bold;color:#333;margin-bottom:8px}
+        .model-details{font-size:.9em;color:#666;line-height:1.4}
+        .format-badge{display:inline-block;padding:4px 8px;background:#667eea;color:white;border-radius:4px;font-size:.8em;font-weight:bold;text-transform:uppercase;margin-right:8px}
+        .loading,.error,.click-to-load{display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:20px;flex-direction:column}
+        .loading{color:#666}
+        .error{color:#d32f2f}
+        .click-to-load{color:#667eea;background:linear-gradient(135deg,#f5f7fa,#c3cfe2);font-weight:bold}
+        .click-to-load:hover{background:linear-gradient(135deg,#667eea,#764ba2);color:white}
+        .stats{text-align:center;color:white;margin-bottom:20px;font-size:1.1em}
+        .texture-warning{background:#fff3e0;border-left:4px solid #ff9800;padding:8px;margin-top:8px;border-radius:4px;font-size:0.8em}
+        .active-count{background:rgba(255,255,255,0.2);padding:10px;border-radius:8px;margin-bottom:20px;text-align:center;color:white}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 3D Model Gallery</h1>
+        <div class="stats">Found 87 models</div>
+        <div class="active-count">Active models: <span id="activeCount">0</span> / 8 (Click models to load)</div>
+        <div class="models-grid" id="modelsGrid"></div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+        import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+        import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+
+        const models=[
+            {name:"70_meter_dish",url:"http://localhost:9000/70_meter_dish.glb",size:2216584},
+            {name:"AcrimSAT",url:"http://localhost:9000/AcrimSAT.glb",size:2115124},
+            {name:"Active_Cavity_Irradiance_Monitor_Satellite",url:"http://localhost:9000/Active_Cavity_Irradiance_Monitor_Satellite.glb",size:1091672},
+            {name:"Advanced_Composition_Explorer",url:"http://localhost:9000/Advanced_Composition_Explorer.glb",size:2030760},
+            {name:"Aeronomy_of_Ice_in_the_Mesosphere",url:"http://localhost:9000/Aeronomy_of_Ice_in_the_Mesosphere.glb",size:10996048},
+            {name:"Aqua",url:"http://localhost:9000/Aqua.glb",size:2303608},
+            {name:"Aquarius",url:"http://localhost:9000/Aquarius.glb",size:9741896},
+            {name:"Aquarius_(compact)",url:"http://localhost:9000/Aquarius_(compact).glb",size:4412428},
+            {name:"Aquarius_(unfurled)_2",url:"http://localhost:9000/Aquarius_(unfurled)_2.glb",size:4139184},
+            {name:"Atmosphere-Space_Transition_Region_Explorer",url:"http://localhost:9000/Atmosphere-Space_Transition_Region_Explorer.glb",size:5636516},
+            {name:"Aura",url:"http://localhost:9000/Aura.glb",size:3692868},
+            {name:"Base_Station",url:"http://localhost:9000/Base_Station.glb",size:21752},
+            {name:"Cloud-Aerosol_Lidar_and_Infrared_Pathfinder_Satellite",url:"http://localhost:9000/Cloud-Aerosol_Lidar_and_Infrared_Pathfinder_Satellite.glb",size:4811300},
+            {name:"CloudSat",url:"http://localhost:9000/CloudSat.glb",size:1113868},
+            {name:"CloudSat_1",url:"http://localhost:9000/CloudSat_1.glb",size:4729544},
+            {name:"Cluster",url:"http://localhost:9000/Cluster.glb",size:974780},
+            {name:"CubeSat_1_RU_20Generic",url:"http://localhost:9000/CubeSat_1_RU_20Generic.glb",size:1998084},
+            {name:"CubeSat_ICECube",url:"http://localhost:9000/CubeSat_ICECube.glb",size:4920924},
+            {name:"CubeSat_MiRaTa",url:"http://localhost:9000/CubeSat_MiRaTa.glb",size:7280272},
+            {name:"CubeSat_RU_20Generic",url:"http://localhost:9000/CubeSat_RU_20Generic.glb",size:3117472},
+            {name:"Dawn",url:"http://localhost:9000/Dawn.glb",size:927020},
+            {name:"Deep_Impact",url:"http://localhost:9000/Deep_Impact.glb",size:1537224},
+            {name:"Deep_Space_1",url:"http://localhost:9000/Deep_Space_1.glb",size:934676},
+            {name:"Deep_Space_Network_34-meter_Antenna",url:"http://localhost:9000/Deep_Space_Network_34-meter_Antenna.glb",size:2903116},
+            {name:"Deep_Space_Network_70-meter_Antenna",url:"http://localhost:9000/Deep_Space_Network_70-meter_Antenna.glb",size:1867668},
+            {name:"EPOXI_(without_impactor)_2",url:"http://localhost:9000/EPOXI_(without_impactor)_2.glb",size:2581204},
+            {name:"EPOXI_3",url:"http://localhost:9000/EPOXI_3.glb",size:2870776},
+            {name:"Earth_Observing-1",url:"http://localhost:9000/Earth_Observing-1.glb",size:842156},
+            {name:"Gamma_Ray_Observatory",url:"http://localhost:9000/Gamma_Ray_Observatory.glb",size:65368},
+            {name:"Geostationary_Operational_Environmental_Satellites",url:"http://localhost:9000/Geostationary_Operational_Environmental_Satellites.glb",size:335620},
+            {name:"Global_Precipitation_Measurement",url:"http://localhost:9000/Global_Precipitation_Measurement.glb",size:2257008},
+            {name:"IBEX",url:"http://localhost:9000/IBEX.glb",size:1306564},
+            {name:"Ice_Cloud_and_land_Elevation_Satellite-2_(2013)",url:"http://localhost:9000/Ice_Cloud_and_land_Elevation_Satellite-2_(2013).glb",size:9059632},
+            {name:"Ice_Clouds_and_Land_Elevation_Satellite",url:"http://localhost:9000/Ice_Clouds_and_Land_Elevation_Satellite.glb",size:2848564},
+            {name:"Ice_Clouds_and_Land_Elevation_Satellite_(ICESat)",url:"http://localhost:9000/Ice_Clouds_and_Land_Elevation_Satellite_(ICESat).glb",size:1151936},
+            {name:"International_Space_Station",url:"http://localhost:9000/International_Space_Station.glb",size:263568},
+            {name:"Jason-1",url:"http://localhost:9000/Jason-1.glb",size:460272},
+            {name:"Juno_2",url:"http://localhost:9000/Juno_2.glb",size:9719160},
+            {name:"Kepler_K2",url:"http://localhost:9000/Kepler_K2.glb",size:2003276},
+            {name:"Landsat_7",url:"http://localhost:9000/Landsat_7.glb",size:160156},
+            {name:"Lunar_Reconnaissance_Orbiter",url:"http://localhost:9000/Lunar_Reconnaissance_Orbiter.glb",size:2902744},
+            {name:"MESSENGER",url:"http://localhost:9000/MESSENGER.glb",size:2673396},
+            {name:"Magellan",url:"http://localhost:9000/Magellan.glb",size:1681028},
+            {name:"Mars_Global_Surveyor",url:"http://localhost:9000/Mars_Global_Surveyor.glb",size:1921268},
+            {name:"Mars_Global_Surveyor_Config",url:"http://localhost:9000/Mars_Global_Surveyor_Config.glb",size:56640},
+            {name:"Mars_Global_Surveyor_Launch",url:"http://localhost:9000/Mars_Global_Surveyor_Launch.glb",size:56640},
+            {name:"Mars_Global_Surveyor_MOI",url:"http://localhost:9000/Mars_Global_Surveyor_MOI.glb",size:53336},
+            {name:"Mars_Global_Surveyor_Mapping",url:"http://localhost:9000/Mars_Global_Surveyor_Mapping.glb",size:53568},
+            {name:"Mars_Odyssey",url:"http://localhost:9000/Mars_Odyssey.glb",size:5801372},
+            {name:"Mars_Reconnaissance_Orbiter",url:"http://localhost:9000/Mars_Reconnaissance_Orbiter.glb",size:1219800},
+            {name:"Mars_Reconnaissance_Orbiter_(MRO)_2",url:"http://localhost:9000/Mars_Reconnaissance_Orbiter_(MRO)_2.glb",size:2652460},
+            {name:"Maven",url:"http://localhost:9000/Maven.glb",size:11696720},
+            {name:"NEAR_Shoemaker",url:"http://localhost:9000/NEAR_Shoemaker.glb",size:701808},
+            {name:"OSIRIS-REx",url:"http://localhost:9000/OSIRIS-REx.glb",size:1281136},
+            {name:"Ocean_Surface_Topography_Mission",url:"http://localhost:9000/Ocean_Surface_Topography_Mission.glb",size:5534020},
+            {name:"Orbiting_Carbon_Observatory_(OCO)_2",url:"http://localhost:9000/Orbiting_Carbon_Observatory_(OCO)_2.glb",size:275292},
+            {name:"POES-Composite",url:"http://localhost:9000/POES-Composite.glb",size:1158944},
+            {name:"Photometer_2",url:"http://localhost:9000/Photometer_2.glb",size:3743900},
+            {name:"Pioneer",url:"http://localhost:9000/Pioneer.glb",size:2049840},
+            {name:"Polar",url:"http://localhost:9000/Polar.glb",size:98592},
+            {name:"Quick_Scatterometer",url:"http://localhost:9000/Quick_Scatterometer.glb",size:4461708},
+            {name:"RADARSAT-1",url:"http://localhost:9000/RADARSAT-1.glb",size:68148},
+            {name:"Radome_2",url:"http://localhost:9000/Radome_2.glb",size:824128},
+            {name:"Rosetta",url:"http://localhost:9000/Rosetta.glb",size:2262728},
+            {name:"Solar_Radiation_and_Climate_Experiment",url:"http://localhost:9000/Solar_Radiation_and_Climate_Experiment.glb",size:2137064},
+            {name:"Solar_array_3",url:"http://localhost:9000/Solar_array_3.glb",size:833260},
+            {name:"Spirit_and_Opportunity",url:"http://localhost:9000/Spirit_and_Opportunity.glb",size:9760688},
+            {name:"Stardust_5",url:"http://localhost:9000/Stardust_5.glb",size:3799236},
+            {name:"Stardust_Capsule_closed_2",url:"http://localhost:9000/Stardust_Capsule_closed_2.glb",size:3779840},
+            {name:"Stardust_capsule_3",url:"http://localhost:9000/Stardust_capsule_3.glb",size:2282444},
+            {name:"Stardust_without_capsule_4",url:"http://localhost:9000/Stardust_without_capsule_4.glb",size:3757216},
+            {name:"Suomi_NPP",url:"http://localhost:9000/Suomi_NPP.glb",size:2283576},
+            {name:"Suzaku",url:"http://localhost:9000/Suzaku.glb",size:3530156},
+            {name:"THEMIS",url:"http://localhost:9000/THEMIS.glb",size:682092},
+            {name:"Tall_Dish_(dish)",url:"http://localhost:9000/Tall_Dish_(dish).glb",size:1390916},
+            {name:"Tall_Dish_(post)_2",url:"http://localhost:9000/Tall_Dish_(post)_2.glb",size:244516},
+            {name:"Tall_Dish_(turntable)_3",url:"http://localhost:9000/Tall_Dish_(turntable)_3.glb",size:50680},
+            {name:"Terra",url:"http://localhost:9000/Terra.glb",size:2150600},
+            {name:"Tracking_and_Data_Relay_Satellites",url:"http://localhost:9000/Tracking_and_Data_Relay_Satellites.glb",size:975956},
+            {name:"Tracking_and_Data_Relay_Satellites_(TDRS)_3",url:"http://localhost:9000/Tracking_and_Data_Relay_Satellites_(TDRS)_3.glb",size:6663552},
+            {name:"Tracking_and_Data_Relay_Satellites_(TDRS)_[left_antenna]",url:"http://localhost:9000/Tracking_and_Data_Relay_Satellites_(TDRS)_[left_antenna].glb",size:3092124},
+            {name:"Tracking_and_Data_Relay_Satellites_(TDRS)_[right_antenna]_2",url:"http://localhost:9000/Tracking_and_Data_Relay_Satellites_(TDRS)_[right_antenna]_2.glb",size:3092152},
+            {name:"Tropical_Rainfall_Measuring_Mission",url:"http://localhost:9000/Tropical_Rainfall_Measuring_Mission.glb",size:1027612},
+            {name:"Ulysses",url:"http://localhost:9000/Ulysses.glb",size:2462656},
+            {name:"Van_Allen_Probes",url:"http://localhost:9000/Van_Allen_Probes.glb",size:933260},
+            {name:"Voyager_(antenna)",url:"http://localhost:9000/Voyager_(antenna).glb",size:166352},
+            {name:"Voyager_2",url:"http://localhost:9000/Voyager_2.glb",size:1720864}
+        ];
+
+        const grid = document.getElementById('modelsGrid');
+        const activeCountEl = document.getElementById('activeCount');
+        const loader = new GLTFLoader();
+        const activeModels = new Map();
+        const MAX_ACTIVE = 8;
+        
+        // Configure DRACO loader
+        const dracoLoader = new DRACOLoader();
+        dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+        dracoLoader.setDecoderConfig({type:'js'});
+        loader.setDRACOLoader(dracoLoader);
+
+        function updateActiveCount() {
+            activeCountEl.textContent = activeModels.size;
+        }
+
+        function cleanupModel(index) {
+            const modelData = activeModels.get(index);
+            if (modelData) {
+                modelData.renderer.dispose();
+                modelData.scene.clear();
+                activeModels.delete(index);
+                updateActiveCount();
+            }
+        }
+
+        function makeOldestInactive() {
+            if (activeModels.size > 0) {
+                const oldestIndex = activeModels.keys().next().value;
+                const container = document.getElementById(`v${oldestIndex}`);
+                cleanupModel(oldestIndex);
+                
+                container.innerHTML = `<div class="click-to-load">
+                    <div>🔄 Click to reload</div>
+                    <small>Model was unloaded to save memory</small>
+                </div>`;
+            }
+        }
+
+        function centerAndFitModel(model, camera, controls) {
+            // Calculate bounding box of the model
+            const box = new THREE.Box3().setFromObject(model);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            
+            // Move model so its center is at world origin (0,0,0)
+            model.position.copy(center).multiplyScalar(-1);
+            
+            // Calculate the maximum dimension and diagonal for proper distance calculation
+            const maxDim = Math.max(size.x, size.y, size.z);
+            const diagonal = Math.sqrt(size.x * size.x + size.y * size.y + size.z * size.z);
+            
+            // Use the camera's field of view to calculate the perfect distance
+            const fov = camera.fov * (Math.PI / 180); // Convert FOV to radians
+            const aspect = camera.aspect;
+            
+            // Calculate distance needed to fit the model in view
+            // Use diagonal for more accurate fitting, and add padding
+            const distance = (diagonal / 2) / Math.tan(fov / 2) * 1.3; // 30% padding
+            
+            // Ensure minimum distance for very small models
+            const finalDistance = Math.max(distance, 3);
+            
+            // Position camera at calculated distance with good viewing angle
+            const cameraOffset = {
+                x: finalDistance * 0.7, // Slightly to the right
+                y: finalDistance * 0.5, // Elevated view
+                z: finalDistance * 0.7  // Forward from the model
+            };
+            
+            camera.position.set(cameraOffset.x, cameraOffset.y, cameraOffset.z);
+            
+            // Ensure camera is looking directly at the model center
+            camera.lookAt(0, 0, 0);
+            
+            // Configure orbit controls
+            controls.target.set(0, 0, 0);
+            
+            // Set appropriate zoom limits based on model size
+            controls.minDistance = finalDistance * 0.3;  // Can zoom in to 30% of ideal distance
+            controls.maxDistance = finalDistance * 3;    // Can zoom out to 300% of ideal distance
+            
+            // Update controls and reset to ensure proper initialization
+            controls.update();
+            controls.reset();
+            
+            // Debug log for testing
+            console.log(`Model: ${model.name || 'Unknown'}`);
+            console.log(`Size: ${size.x.toFixed(2)} x ${size.y.toFixed(2)} x ${size.z.toFixed(2)}`);
+            console.log(`Max dimension: ${maxDim.toFixed(2)}`);
+            console.log(`Camera distance: ${finalDistance.toFixed(2)}`);
+        }
+
+        models.forEach((model, index) => {
+            const filename = model.url.split('/').pop();
+            const card = document.createElement('div');
+            card.className = 'model-card';
+            card.innerHTML = `
+                <div class="model-viewer" id="v${index}">
+                    <div class="click-to-load">
+                        <div>🎯 Click to load 3D model</div>
+                        <small>${(model.size/1048576).toFixed(1)} MB</small>
+                    </div>
+                </div>
+                <div class="model-info">
+                    <div class="model-name">${model.name}</div>
+                    <div class="model-details">
+                        <span class="format-badge">glb</span>
+                        <strong>File:</strong> ${filename}<br>
+                        <strong>Size:</strong> ${(model.size/1048576).toFixed(2)} MB<br>
+                        <strong>URL:</strong> <a href="${model.url}" target="_blank">${model.url}</a>
+                        <div id="warnings${index}"></div>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+
+            const container = document.getElementById(`v${index}`);
+            let isLoading = false;
+
+            container.addEventListener('click', () => {
+                if (isLoading || activeModels.has(index)) return;
+
+                // Clean up oldest model if at capacity
+                if (activeModels.size >= MAX_ACTIVE) {
+                    makeOldestInactive();
+                }
+
+                isLoading = true;
+                container.innerHTML = '<div class="loading">Loading 3D model...</div>';
+
+                // Create scene
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0xf0f0f0);
+
+                const camera = new THREE.PerspectiveCamera(75, 350/300, 0.1, 1000);
+
+                const renderer = new THREE.WebGLRenderer({antialias: true});
+                renderer.setSize(350, 300);
+                renderer.shadowMap.enabled = true;
+
+                const controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+
+                // Improved lighting setup
+                scene.add(new THREE.AmbientLight(0x404040, 0.4)); // Reduced ambient for better contrast
+                
+                // Main light from front-right
+                const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                mainLight.position.set(10, 8, 10);
+                mainLight.castShadow = true;
+                scene.add(mainLight);
+                
+                // Fill light from left side
+                const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
+                fillLight.position.set(-8, 5, 5);
+                scene.add(fillLight);
+                
+                // Back light for rim lighting
+                const backLight = new THREE.DirectionalLight(0xffffff, 0.3);
+                backLight.position.set(-5, 3, -8);
+                scene.add(backLight);
+                
+                // Top light for better overall illumination
+                const topLight = new THREE.DirectionalLight(0xffffff, 0.4);
+                topLight.position.set(0, 15, 0);
+                scene.add(topLight);
+
+                // Load model
+                loader.load(model.url, (gltf) => {
+                    container.innerHTML = '';
+                    container.appendChild(renderer.domElement);
+
+                    const loadedModel = gltf.scene;
+                    
+                    // Ensure model is added to scene before calculating bounds
+                    scene.add(loadedModel);
+                    
+                    // Force update the world matrix for accurate bounding box calculation
+                    loadedModel.updateMatrixWorld(true);
+                    
+                    // Center and fit the model properly
+                    centerAndFitModel(loadedModel, camera, controls);
+
+                    // Store model data
+                    activeModels.set(index, {
+                        scene,
+                        camera,
+                        renderer,
+                        controls,
+                        model: loadedModel
+                    });
+
+                    updateActiveCount();
+                    isLoading = false;
+
+                    // Animation loop
+                    function animate() {
+                        if (activeModels.has(index)) {
+                            requestAnimationFrame(animate);
+                            controls.update();
+                            renderer.render(scene, camera);
+                        }
+                    }
+                    animate();
+
+                }, undefined, (error) => {
+                    console.error(`Error loading ${model.name}:`, error);
+                    container.innerHTML = `<div class="error">
+                        <div>❌ Failed to load</div>
+                        <small>Click to retry</small>
+                    </div>`;
+                    isLoading = false;
+                });
+            });
+        });
+    </script>
+</body>
+</html>
